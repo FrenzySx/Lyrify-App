@@ -1,0 +1,15 @@
+.agents/
+.claude/
+CLAUDE.md
+skills-lock.json
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+.DS_Store
+.env*
+/shots/
+/Resources/
+/.vscode/
+/docs/
