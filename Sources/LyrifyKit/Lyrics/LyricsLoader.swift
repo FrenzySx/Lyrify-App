@@ -31,3 +31,36 @@ public final class LyricsLoader {
         if let cached = cache?.lyrics(for: next) {
             lyrics = cached
             isLoading = false
+            return
+        }
+        lyrics = .none
+        isLoading = true
+        let slow = Task { [slowAfter] in
+            try? await Task.sleep(for: slowAfter)
+            if !Task.isCancelled, track == next, isLoading { isSlow = true }
+        }
+        var result = await fetch(next)
+        while result == nil, track == next {
+            isOffline = true
+            try? await Task.sleep(for: retryAfter)
+            if track == next { result = await fetch(next) }
+        }
+        slow.cancel()
+        if let result { cache?.store(result, for: next) }
+        guard track == next, let result else { return }
+        lyrics = result
+        isLoading = false
+        isOffline = false
+        isSlow = false
+    }
+
+    public func clearCache() { cache?.clear() }
+
+    public func reset() {
+        track = nil
+        lyrics = .none
+        isLoading = false
+        isSlow = false
+        isOffline = false
+    }
+}
