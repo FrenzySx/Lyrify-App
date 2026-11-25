@@ -48,3 +48,52 @@ private func track(_ id: String) -> Track { Track(title: id, artist: "a", album:
     #expect(!second.isLoading)
     #expect(await fetches.count == 1)
 }
+
+@MainActor
+@Test func noLyricsAndUnreachableAreNotCached() async {
+    let cache = LyricsCache(url: tempURL())
+    let loader = LyricsLoader(cache: cache) { _ in Lyrics.none }
+    await loader.load(song)
+    #expect(cache.count == 0)
+}
+
+@MainActor
+@Test func cacheDropsTheLeastRecentlyUsedPastTheLimit() {
+    let cache = LyricsCache(url: tempURL(), limit: 3)
+    for id in ["a", "b", "c"] {
+        cache.store(.instrumental, for: track(id))
+        Thread.sleep(forTimeInterval: 0.002)
+    }
+    _ = cache.lyrics(for: track("a"))
+    Thread.sleep(forTimeInterval: 0.002)
+    cache.store(.instrumental, for: track("d"))
+    #expect(cache.count == 3)
+    #expect(cache.lyrics(for: track("b")) == nil)
+    #expect(cache.lyrics(for: track("a")) == .instrumental)
+}
+
+@MainActor
+@Test func corruptCacheFileStartsEmpty() throws {
+    let url = tempURL()
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("not json {".utf8).write(to: url)
+    let cache = LyricsCache(url: url)
+    #expect(cache.count == 0)
+    cache.store(synced, for: song)
+    #expect(LyricsCache(url: url).lyrics(for: song) == synced)
+}
+
+@MainActor
+@Test func clearEmptiesTheCacheAndTheFile() {
+    let url = tempURL()
+    let cache = LyricsCache(url: url)
+    cache.store(synced, for: song)
+    cache.clear()
+    #expect(cache.count == 0)
+    #expect(LyricsCache(url: url).count == 0)
+}
+
+private actor Fetches {
+    var count = 0
+    func next() { count += 1 }
+}
