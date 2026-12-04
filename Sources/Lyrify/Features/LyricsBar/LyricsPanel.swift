@@ -42,3 +42,41 @@ final class LyricsPanel: NSPanel, NSWindowDelegate {
     override var canBecomeMain: Bool { false }
 
     /// Moves the bar so it stays under the pointer; `mouse` is in screen coordinates.
+    func drag(to mouse: NSPoint) {
+        let grab = grab ?? NSPoint(x: mouse.x - frame.origin.x, y: mouse.y - frame.origin.y)
+        self.grab = grab
+        setFrameOrigin(NSPoint(x: mouse.x - grab.x, y: mouse.y - grab.y))
+    }
+
+    func endDrag() { grab = nil }
+
+    /// Grows at once so the animating bar is never cut off, and shrinks only once the animation is over.
+    func fit(_ size: CGSize) {
+        let size = NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+        let grown = NSSize(width: max(frame.width, size.width), height: max(frame.height, size.height))
+        if grown != frame.size { setContentSize(grown) }
+        shrink?.cancel()
+        shrink = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled, let self else { return }
+            if frame.size != size { setContentSize(size) }
+            invalidateShadow()
+        }
+    }
+
+    /// The bar grows and shrinks with its words around a fixed centre.
+    func windowDidResize(_ notification: Notification) {
+        lastSize = frame.size
+        placing = true
+        setFrameOrigin(NSPoint(x: (anchor.x - frame.width / 2).rounded(), y: (anchor.y - frame.height / 2).rounded()))
+        placing = false
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        guard !placing, frame.size == lastSize else { return }
+        let fixed = BarPlacement.clamped(frame, screens: Self.screens)
+        if fixed != frame { setFrame(fixed, display: true) }
+        anchor = CGPoint(x: fixed.midX, y: fixed.midY)
+        store.center = anchor
+    }
+}
