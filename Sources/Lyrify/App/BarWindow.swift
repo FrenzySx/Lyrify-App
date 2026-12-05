@@ -48,3 +48,43 @@ final class BarWindow {
         applyClickThrough()
     }
 
+    private func applyClickThrough() {
+        panel.ignoresMouseEvents = clickThrough
+        if clickThrough { hovering = false }
+    }
+
+    private func applyAppearance() {
+        panel.appearance = switch style.appearance {
+        case .automatic: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+
+    func showBar() {
+        let host = NSHostingView(rootView: BarView(session: session, bar: self).frame(maxWidth: .infinity, maxHeight: .infinity))
+        host.sizingOptions = []
+        panel.contentView = host
+        if barVisible, !autoHidden { panel.orderFrontRegardless() }
+    }
+
+    /// Fades the bar out while Spotify is closed and back in when it opens; the Show or Hide choice is untouched.
+    func syncSpotifyPresence() {
+        let hide = hideWhenSpotifyClosed && session.reading == .notRunning
+        guard hide != autoHidden else { return }
+        autoHidden = hide
+        guard barVisible else { return }
+        if hide {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.3
+                panel.animator().alphaValue = 0
+            } completionHandler: {
+                Task { @MainActor [self] in if autoHidden { panel.orderOut(nil) } }
+            }
+        } else {
+            panel.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.3
+                panel.animator().alphaValue = 1
+            }
+        }
