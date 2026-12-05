@@ -88,3 +88,38 @@ final class BarWindow {
                 panel.animator().alphaValue = 1
             }
         }
+    }
+
+    /// Moves the bar under the pointer, unless the position is locked.
+    func drag(to mouse: NSPoint) {
+        guard !locked else { return }
+        dragging = true
+        panel.drag(to: mouse)
+    }
+
+    func endDrag() {
+        dragging = false
+        panel.endDrag()
+    }
+
+    /// Shows the one Settings window in front, with nothing focused so a stray key does not record a shortcut.
+    func openSettings() {
+        let window = settingsWindow ?? SettingsWindow(session: session, bar: self)
+        settingsWindow = window
+        if !window.isVisible { session.lyricsCacheCleared = false }
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        Task { window.makeFirstResponder(nil) }
+    }
+
+    func play(from line: Int) async {
+        if !clickThrough { await session.play(from: line) }
+    }
+
+    func toggleBar() {
+        barVisible.toggle()
+        store.isVisible = barVisible
+        panel.alphaValue = 1
+        if barVisible, !autoHidden { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+    }
+}
