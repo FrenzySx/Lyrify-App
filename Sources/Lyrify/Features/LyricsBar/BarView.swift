@@ -114,3 +114,60 @@ struct BarView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 10)
+        .padding(.trailing, 28)
+        .padding(.top, 3)
+        .help(track.label)
+        .accessibilityHidden(true)
+    }
+
+    /// Clear glass below a quarter, regular glass from there; a tint of the window colour thickens both.
+    private static func glass(_ amount: Double) -> Glass {
+        let window = Color(nsColor: .windowBackgroundColor)
+        if amount < 0.25 { return .clear.tint(window.opacity(amount / 0.25 * 0.15)) }
+        let tint = (amount - 0.25) / 0.75 * 0.7
+        return tint > 0 ? .regular.tint(window.opacity(tint)) : .regular
+    }
+
+    private var transition: AnyTransition {
+        reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 8)),
+                                              removal: .opacity.combined(with: .offset(y: -8)))
+    }
+
+    static func opacity(_ content: BarContent) -> Double {
+        if case .line(_, paused: true) = content { 0.75 } else { 1 }
+    }
+
+    static func fadeDuration(reduceMotion: Bool) -> Double { reduceMotion ? 0.2 : 0.35 }
+
+    /// A new id replaces the block with a crossfade; a new Line does not, the rows slide instead (LineStack).
+    /// The id of a Line strip includes the Song, so a new Song fades instead of sliding.
+    static func blockID(_ content: BarContent, track: Track?) -> String {
+        switch content {
+        case .line: "line-\(track.map(Timings.key(for:)) ?? "")"
+        case .plain: "plain"
+        case .song: "song"
+        case .noSpotify: "no-spotify"
+        case .noPermission: "no-permission"
+        case .nothingPlaying: "nothing-playing"
+        }
+    }
+
+    @ViewBuilder
+    private func block(_ content: BarContent) -> some View {
+        VStack(spacing: 3) {
+            switch content {
+            case let .line(window, _):
+                LineStack(window: window, tint: Self.color(session.coverTint), style: bar.style, reduceMotion: reduceMotion,
+                          play: bar.clickThrough ? nil : { line in Task { await bar.play(from: line) } })
+            case let .plain(_, lines):
+                status(content)
+                let width = bar.style.width(lines)
+                ScrollView {
+                    VStack(spacing: bar.style.gap) {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, text in
+                            Text(text)
+                                .font(Font(bar.style.textFont as CTFont))
