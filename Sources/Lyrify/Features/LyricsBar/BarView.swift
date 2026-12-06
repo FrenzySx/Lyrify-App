@@ -171,3 +171,60 @@ struct BarView: View {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, text in
                             Text(text)
                                 .font(Font(bar.style.textFont as CTFont))
+                                .multilineTextAlignment(.center)
+                                .frame(width: width)
+                        }
+                    }
+                }
+                .frame(width: width, height: bar.style.stripHeight)
+            case let .song(track, note):
+                Text(track.label)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .frame(width: Self.width([(track.label, 13, .semibold)]))
+                if note != nil { status(content) }
+            case .noSpotify, .nothingPlaying:
+                status(content)
+            case .noPermission:
+                Text(content.text)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 380)
+            }
+        }
+    }
+
+    private func status(_ content: BarContent) -> some View {
+        HStack(spacing: 5) {
+            if let symbol = content.symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(content.text)
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
+    }
+
+    /// The widest of the texts as one line, at most `BarStyle.maxWidth`; text wider than that wraps.
+    private static func width(_ items: [(String?, CGFloat, NSFont.Weight)]) -> CGFloat {
+        let widest = items.map { text, size, weight in
+            ((text ?? "") as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width
+        }.max() ?? 0
+        return min(widest.rounded(.up) + 2, BarStyle.maxWidth)
+    }
+
+    private static func helpText(_ content: BarContent) -> String {
+        if case let .line(window, _) = content { return window.current }
+        return ""
+    }
+
+    private static func spoken(_ content: BarContent) -> String {
+        switch content {
+        case let .line(window, paused): paused ? "Paused. \(window.current)" : window.current
+        case let .plain(_, lines): "\(content.text), \(lines.first ?? "")"
+        case let .song(track, note): [track.title, track.artist, note?.text].compactMap { $0 }.joined(separator: ", ")
+        case .noPermission: "Lyrify needs permission to control Spotify"
+        case .noSpotify, .nothingPlaying: content.text
+        }
+    }
+}
