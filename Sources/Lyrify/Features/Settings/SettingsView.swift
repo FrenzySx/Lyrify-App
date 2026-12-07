@@ -46,3 +46,48 @@ struct SettingsView: View {
                      "How much of what is behind the Lyrics Bar shows through.")
             }
             Section("Lyrics") {
+                note(LabeledContent("Lyrics Cache") {
+                    Button(session.lyricsCacheCleared ? "Cleared" : "Clear Lyrics Cache") { session.clearLyricsCache() }
+                        .disabled(session.lyricsCacheCleared)
+                        .accessibilityHint("Deletes the saved lyrics from this Mac")
+                }, "Lyrify keeps lyrics for up to 500 songs so they show at once, even offline.")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 420)
+        .fixedSize()
+    }
+
+    private func note(_ control: some View, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            control
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// macOS may refuse or ask for approval; the switch always shows what macOS reports.
+    private func setOpenAtLogin(_ on: Bool) {
+        try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+        login = SMAppService.mainApp.status
+    }
+
+    private func choice<Value>(_ title: String, _ value: Binding<Value>) -> some View
+    where Value: CaseIterable & Hashable & RawRepresentable<String>, Value.AllCases: RandomAccessCollection {
+        Picker(title, selection: value) {
+            ForEach(Value.allCases, id: \.self) { Text($0.rawValue.capitalized) }
+        }
+    }
+}
+
+final class SettingsWindow: CloseableWindow {
+    convenience init(session: LyricsSession, bar: BarWindow) {
+        self.init(contentViewController: NSHostingController(rootView: SettingsView(session: session, bar: bar)))
+        title = "Lyrify Settings"
+        styleMask = [.titled, .closable]
+        isReleasedWhenClosed = false
+        center()
+    }
+}
