@@ -38,3 +38,37 @@ struct WelcomeView: View {
                     .keyboardShortcut(.defaultAction)
                     .controlSize(.large)
             }
+        }
+        .padding(24)
+        .frame(width: 420)
+        .fixedSize()
+    }
+
+    private var permissionText: String {
+        session.reading == .noPermission
+            ? "Lyrify cannot read Spotify yet. Allow it in System Settings, under Privacy & Security, Automation."
+            : "macOS asks once if Lyrify may control Spotify. Choose OK so it can read the current song."
+    }
+
+    private func row(_ symbol: String, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol).frame(width: 20).foregroundStyle(.secondary).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.headline)
+                Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+final class WelcomeWindow: CloseableWindow {
+    convenience init(session: LyricsSession) {
+        self.init(contentViewController: NSViewController())
+        contentViewController = NSHostingController(rootView: WelcomeView(session: session) { [unowned self] in close() })
+        title = "Welcome to Lyrify"
+        styleMask = [.titled, .closable]
+        isReleasedWhenClosed = false
+        center()
+    }
+}
