@@ -42,3 +42,47 @@ func freshDefaults(_ name: String) -> UserDefaults {
     return defaults
 }
 
+/// Fake songs that differ by album, and the lyrics each one gets.
+enum Fakes {
+    nonisolated static let longLine = "Caught in a landslide, no escape from reality, open your eyes, look up to the skies and see"
+    nonisolated static let lines = [
+        LyricLine(time: 0, text: "Is this the real life?"),
+        LyricLine(time: 10, text: "Is this just fantasy?"),
+        LyricLine(time: 20, text: "Caught in a landslide, no escape from reality"),
+    ]
+    nonisolated static let middle = LyricWindow(lines: lines.map(\.text), index: 1)
+    nonisolated static let first = LyricWindow(lines: lines.map(\.text), index: 0)
+    nonisolated static let last = LyricWindow(lines: lines.map(\.text), index: 2)
+
+    static let withLyrics = track(album: "Lyrics")
+    static let withLongLine = track(album: "Long")
+    nonisolated static let plainLines = (1...20).map { "Plain lyric line number \($0)" }
+    static let plain = track(album: "Plain")
+    static let withoutLyrics = track(album: "None")
+    static let slow = track(album: "Slow")
+    static let instrumental = track(album: "Instrumental")
+    static let late = track(album: "Late")
+    static let offline = track(album: "Offline")
+    static let withArt = Track(title: "Bohemian Rhapsody", artist: "Queen", album: "Lyrics", duration: 355, id: "spotify:track:art", artworkURL: "https://fake.test/art")
+    static let withBrokenArt = Track(title: "Bohemian Rhapsody", artist: "Queen", album: "Lyrics", duration: 355, id: "spotify:track:broken", artworkURL: "https://fake.test/broken")
+    static let ad = Track(title: "Advertisement", artist: "Spotify", album: "Lyrics", duration: 30, id: "spotify:ad:fake")
+
+    private static func track(album: String) -> Track {
+        Track(title: "Bohemian Rhapsody", artist: "Queen", album: album, duration: 355)
+    }
+
+    nonisolated static func fetch(_ track: Track) async -> Lyrics? {
+        switch track.album {
+        case "Lyrics": return .synced(lines)
+        case "Long": return .synced([LyricLine(time: 0, text: "Before"), LyricLine(time: 10, text: longLine), LyricLine(time: 20, text: "After")])
+        case "Slow":
+            try? await Task.sleep(for: .seconds(60))
+            return Lyrics.none
+        case "Late": return .synced([LyricLine(time: 10, text: "Is this the real life?")])
+        case "Offline": return nil
+        case "Plain": return .plain(plainLines)
+        case "Instrumental": return .instrumental
+        default: return Lyrics.none
+        }
+    }
+}
