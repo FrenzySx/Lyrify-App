@@ -51,3 +51,56 @@ enum SelfTest {
                   BarPlacement.isOnScreen(panel.frame, screens: NSScreen.screens.map(\.visibleFrame)))
             let home = NSScreen.screens[0].visibleFrame
             let from = NSPoint(x: home.midX, y: home.midY)
+            let to = NSPoint(x: from.x + 50, y: from.y + 30)
+            panel.setFrameOrigin(NSPoint(x: home.midX - 280, y: home.midY - 36))
+            let start = panel.frame.origin
+            check("Lock Position is off at launch", !makeController().bar.locked)
+            controller.bar.drag(to: from)
+            controller.bar.drag(to: to)
+            check("the accent border shows while a drag is in progress", controller.bar.dragging)
+            controller.bar.endDrag()
+            check("the accent border goes away after the drag", !controller.bar.dragging)
+            check("dragging moves the Lyrics Bar with the pointer by default",
+                  panel.frame.origin == NSPoint(x: start.x + 50, y: start.y + 30))
+            let moved = panel.frame.origin
+            controller.bar.locked = true
+            controller.bar.drag(to: from)
+            controller.bar.drag(to: to)
+            controller.bar.endDrag()
+            check("dragging does nothing while Lock Position is on", panel.frame.origin == moved && !controller.bar.dragging)
+            check("Lock Position stays after a restart", makeController().bar.locked)
+            controller.bar.locked = false
+            check("Lock Position off after a restart when turned off", !makeController().bar.locked)
+            check("Click-Through is off at launch and the bar takes the mouse", !makeController().bar.clickThrough && !panel.ignoresMouseEvents)
+            controller.bar.clickThrough = true
+            check("Click-Through makes the bar ignore the mouse", panel.ignoresMouseEvents)
+            check("Click-Through stays after a restart", makeController().bar.clickThrough)
+            controller.bar.locked = true
+            check("Click-Through still ignores the mouse with Lock Position on", panel.ignoresMouseEvents)
+            controller.bar.locked = false
+            check("Click-Through still ignores the mouse with Lock Position off", panel.ignoresMouseEvents)
+            controller.bar.hovering = true
+            controller.bar.clickThrough = false
+            controller.bar.clickThrough = true
+            check("Click-Through clears the hover", !controller.bar.hovering)
+            controller.bar.clickThrough = false
+            check("Click-Through off gives the mouse back", !panel.ignoresMouseEvents)
+            check("the hide button is not shown until the pointer is over the bar", !makeController().bar.hovering)
+
+            let visible = NSScreen.screens.map(\.visibleFrame)
+            let spot = NSPoint(x: visible[0].minX + 123, y: visible[0].minY + 234)
+            panel.setFrameOrigin(spot)
+            func near(_ a: CGPoint, _ b: CGPoint) -> Bool { abs(a.x - b.x) <= 1 && abs(a.y - b.y) <= 1 }
+            @MainActor func middle(_ p: NSPanel) -> CGPoint { CGPoint(x: p.frame.midX, y: p.frame.midY) }
+            check("the Lyrics Bar comes back where it was left", near(middle(makeController().bar.panel), middle(panel)))
+            BarStore(defaults: defaults).center = CGPoint(x: 90_000, y: 90_000)
+            check("a saved spot on no screen falls back to the default spot",
+                  makeController().bar.panel.frame == BarPlacement.defaultFrame(size: LyricsPanel.initialSize, screen: visible[0]))
+            let centre = middle(panel)
+            for size in [CGSize(width: 333, height: 77), CGSize(width: 201, height: 91), CGSize(width: 480, height: 75)] {
+                panel.setContentSize(size)
+            }
+            check("resizing the Lyrics Bar many times keeps its centre", near(middle(panel), centre))
+            panel.setFrameOrigin(spot)
+            controller.bar.openSettings()
+            let settings = controller.bar.settingsWindow
