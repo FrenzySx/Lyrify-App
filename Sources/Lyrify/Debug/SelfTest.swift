@@ -104,3 +104,56 @@ enum SelfTest {
             panel.setFrameOrigin(spot)
             controller.bar.openSettings()
             let settings = controller.bar.settingsWindow
+            check("Settings… opens the Settings window in front", settings?.isVisible == true && settings?.title == "Lyrify Settings")
+            controller.bar.openSettings()
+            check("opening Settings again opens no second window", controller.bar.settingsWindow === settings)
+            settings?.close()
+            let fresh = makeController()
+            check("the first launch needs the welcome, and a controller alone does not show it", fresh.needsWelcome && fresh.welcomeWindow == nil)
+            fresh.openWelcome()
+            let welcome = fresh.welcomeWindow
+            check("Welcome to Lyrify opens the Welcome window in front", welcome?.isVisible == true && welcome?.title == "Welcome to Lyrify")
+            fresh.openWelcome()
+            check("opening the welcome again opens no second window", fresh.welcomeWindow === welcome)
+            welcome?.close()
+            check("the welcome is not needed again after it was shown", !makeController().needsWelcome)
+            var changed = BarStyle()
+            changed.appearance = .dark
+            changed.font = .serif
+            changed.size = .large
+            changed.glass = 0.9
+            controller.bar.style = changed
+            check("settings stay the same after a restart", makeController().bar.style == changed)
+            check("Dark makes the Lyrics Bar dark", panel.appearance?.name == .darkAqua)
+            controller.bar.style.appearance = .light
+            check("Light makes the Lyrics Bar light", panel.appearance?.name == .aqua)
+            controller.bar.style = BarStyle()
+            check("Automatic follows the system", panel.appearance == nil)
+            controller.bar.toggleBar()
+            check("hidden stays hidden after a restart", !makeController().bar.barVisible)
+            controller.bar.toggleBar()
+            check("shown stays shown after a restart", makeController().bar.barVisible)
+
+            @MainActor func step(_ reading: SpotifyReading, wait: Duration = .milliseconds(150)) async {
+                spotify.reading = reading
+                await controller.refresh()
+                try? await Task.sleep(for: wait)
+            }
+            await step(.notRunning)
+            check("no Spotify shows the no Spotify message", controller.session.content == .noSpotify)
+            await step(.noPermission)
+            check("no permission shows the permission message", controller.session.content == .noPermission)
+            await step(.stopped)
+            check("Spotify open with nothing playing says to play a song", controller.session.content == .nothingPlaying)
+            await step(.playback(Fakes.withLyrics, position: 12, isPlaying: true), wait: .milliseconds(800))
+            check("a playing song shows its Line in the strip of all Lines", controller.session.content == .line(Fakes.middle, paused: false))
+            let barHeight = panel.frame.height
+            check("the Lyrics Bar fits its words, narrower than the old 560 pt bar", panel.frame.width < 400 && panel.frame.width > 100)
+            await controller.bar.play(from: 2)
+            check("clicking a Line seeks Spotify to the Line's time", spotify.seeks == [20])
+            check("the strip moves to the clicked Line at once", controller.session.content == .line(Fakes.last, paused: false))
+            await controller.bar.play(from: 99)
+            check("clicking a Line that is not there does nothing", spotify.seeks == [20])
+            controller.bar.clickThrough = true
+            await controller.bar.play(from: 0)
+            controller.bar.clickThrough = false
