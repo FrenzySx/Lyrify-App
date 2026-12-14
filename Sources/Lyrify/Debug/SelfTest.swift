@@ -263,3 +263,54 @@ enum SelfTest {
             await step(.playback(Fakes.withBrokenArt, position: 12, isPlaying: true))
             check("a cover that does not load leaves the placeholder and no Cover Tint", controller.session.artwork == nil && controller.session.coverTint == nil && controller.session.content == .line(Fakes.middle, paused: false))
             check("found lyrics are kept in the cache", cache.count == 6)
+            controller.session.clearLyricsCache()
+            check("Clear Lyrics Cache empties the cache", cache.count == 0 && controller.session.lyricsCacheCleared)
+
+            check("polling is fast while a song plays and the bar is shown", controller.pollInterval == .milliseconds(250))
+            controller.bar.toggleBar()
+            check("polling is slow while the bar is hidden", controller.pollInterval == .seconds(1))
+            controller.bar.toggleBar()
+            await step(.playback(Fakes.withLyrics, position: 12, isPlaying: false))
+            check("polling is slow while paused", controller.pollInterval == .seconds(1))
+            await step(.notRunning)
+            check("polling is slow without Spotify", controller.pollInterval == .seconds(1))
+
+            let wasRunning = Spotify.isRunning
+            var ticks = 0
+            let ticker = Task { @MainActor in
+                while !Task.isCancelled {
+                    ticks += 1
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+            }
+            let began = ContinuousClock.now
+            print("INFO Spotify reading: \(await Spotify.read())")
+            let elapsed = began.duration(to: .now) / .milliseconds(1)
+            ticker.cancel()
+            check("reading Spotify does not block the main thread", ticks >= Int(elapsed / 5) / 2, "\(ticks) ticks in \(elapsed) ms")
+            check("reading Spotify never launches it", wasRunning || !Spotify.isRunning)
+
+            let known = Track(title: "Bohemian Rhapsody", artist: "Queen", album: "A Night at the Opera", duration: 355)
+            let lines = await LRCLIB.fetch(known)?.lines
+            check("LRCLIB returns synced lyrics for a known song", (lines?.count ?? 0) > 10, "\(lines?.count ?? -1) lines")
+            let remaster = Track(title: "Under Pressure - Remastered 2011", artist: "Queen, David Bowie", album: "nothing like it", duration: 248)
+            check("LRCLIB finds a remastered song by its plain title", (await LRCLIB.fetch(remaster)?.lines.count ?? 0) > 10)
+            let unknown = Track(title: "zzqx no such song", artist: "zzqx", album: "zzqx", duration: 100)
+            check("LRCLIB gives no lyrics, not an error, for an unknown song", await LRCLIB.fetch(unknown) == Lyrics.none)
+
+            print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
+            finish(code: failures == 0 ? 0 : 1)
+        }
+    }
+
+    private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
+        count += 1
+        if !ok { failures += 1 }
+        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+    }
+
+    static func finish(code: Int32) {
+        exitCode = code
+        NSApp.terminate(nil)
+    }
+}
