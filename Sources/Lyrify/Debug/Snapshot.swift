@@ -49,3 +49,54 @@ enum Snapshot {
         Page(name: "bar-appearance-dark", reading: .playback(Fakes.withLyrics, position: 12, isPlaying: true),
              style: styled { $0.appearance = .dark }),
         Page(name: "bar-font-rounded", reading: .playback(Fakes.withLongLine, position: 12, isPlaying: true),
+             style: styled { $0.font = .rounded }),
+        Page(name: "bar-font-serif", reading: .playback(Fakes.withLongLine, position: 12, isPlaying: true),
+             style: styled { $0.font = .serif }),
+        Page(name: "bar-font-monospaced", reading: .playback(Fakes.withLongLine, position: 12, isPlaying: true),
+             style: styled { $0.font = .monospaced }),
+        Page(name: "bar-size-small", reading: .playback(Fakes.withLyrics, position: 12, isPlaying: true),
+             style: styled { $0.size = .small }),
+        Page(name: "bar-size-large", reading: .playback(Fakes.withLongLine, position: 12, isPlaying: true),
+             style: styled { $0.size = .large }),
+        Page(name: "bar-glass-clear", reading: .playback(Fakes.withLyrics, position: 12, isPlaying: true),
+             style: styled { $0.glass = 0 }),
+        Page(name: "bar-glass-frosted", reading: .playback(Fakes.withLyrics, position: 12, isPlaying: true),
+             style: styled { $0.glass = 1 }),
+        Page(name: "bar-accent", reading: .playback(Fakes.withArt, position: 12, isPlaying: true)),
+        Page(name: "bar-reduce-transparency", reading: .playback(Fakes.withLyrics, position: 12, isPlaying: true), reduceTransparency: true),
+        Page(name: "welcome", reading: .stopped, welcome: true),
+        Page(name: "welcome-no-permission", reading: .noPermission, welcome: true),
+        Page(name: "settings", reading: .notRunning, settings: true),
+        Page(name: "bar-hover", reading: .playback(Fakes.withLyrics, position: 12, isPlaying: true), hovering: true),
+    ]
+
+    static func run() {
+        let env = ProcessInfo.processInfo.environment
+        guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
+        let only = env["APP_SNAPSHOT_PAGES"].map { Set($0.split(separator: ",").map(String.init)) }
+        let spotify = FakeSpotify()
+        let controller = AppController(read: spotify.read, loader: LyricsLoader(cache: LyricsCache(url: FileManager.default.temporaryDirectory.appending(path: "lyrify-snapshot-\(UUID().uuidString).json")), fetch: Fakes.fetch),
+                                       artworks: ArtworkCache(fetch: FakeArtwork().fetch),
+                                       defaults: freshDefaults("snapshot"))
+        controller.bar.showBar()
+        Task {
+            // A sleeping display gives screencapture nothing.
+            var activity: IOPMAssertionID = 0
+            IOPMAssertionDeclareUserActivity("Snapshots" as CFString, kIOPMUserActiveLocal, &activity)
+            var awake: IOPMAssertionID = 0
+            IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                        IOPMAssertionLevel(kIOPMAssertionLevelOn), "Snapshots" as CFString, &awake)
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? await Task.sleep(for: .seconds(1.5))
+            var reduced = false
+            for mode in ["light", "dark"] {
+                NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                for page in pages where only?.contains(page.name) ?? true {
+                    spotify.reading = page.reading
+                    controller.bar.hovering = page.hovering
+                    controller.bar.dragging = page.dragging
+                    controller.bar.style = page.style
+                    if page.reduceTransparency || reduced {
+                        reduced = page.reduceTransparency
+                        let host = NSHostingView(rootView: BarView(session: controller.session, bar: controller.bar, opaque: reduced)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity))
