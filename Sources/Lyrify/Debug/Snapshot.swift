@@ -100,3 +100,54 @@ enum Snapshot {
                         reduced = page.reduceTransparency
                         let host = NSHostingView(rootView: BarView(session: controller.session, bar: controller.bar, opaque: reduced)
                             .frame(maxWidth: .infinity, maxHeight: .infinity))
+                        host.sizingOptions = []
+                        controller.bar.panel.contentView = host
+                    }
+                    await controller.session.refresh()
+                    try? await Task.sleep(for: .seconds(0.8))
+                    if page.settings {
+                        controller.bar.openSettings()
+                        try? await Task.sleep(for: .seconds(0.5))
+                    }
+                    if page.welcome {
+                        controller.openWelcome()
+                        try? await Task.sleep(for: .seconds(0.5))
+                    }
+                    capture(to: "\(dir)/\(page.name)-\(mode).png",
+                            window: page.settings ? controller.bar.settingsWindow! : page.welcome ? controller.welcomeWindow! : controller.bar.panel)
+                    if page.welcome { controller.welcomeWindow?.close() }
+                    if page.settings { controller.bar.settingsWindow?.close() }
+                }
+            }
+            print("SNAPSHOT done \(dir)")
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// Captures the real window with screencapture, which needs Screen Recording permission for the
+    /// app that started this one. Without it, falls back to drawing the view, which leaves materials blank.
+    private static func capture(to path: String, window: NSWindow) {
+        if NSApp.isHidden { NSApp.unhideWithoutActivation() }
+        window.orderFrontRegardless()
+        try? FileManager.default.removeItem(atPath: path)
+        for _ in 1...3 {
+            let shot = Process()
+            shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            shot.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            try? shot.run()
+            shot.waitUntilExit()
+            if FileManager.default.fileExists(atPath: path) {
+                print("SNAPSHOT \(path)")
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        guard let view = window.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        if let data = rep.representation(using: .png, properties: [:]) {
+            try? data.write(to: URL(fileURLWithPath: path))
+            print("SNAPSHOT \(path) (fallback: no Screen Recording permission, materials are blank)")
+        }
+    }
+}
