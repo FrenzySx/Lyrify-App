@@ -26,3 +26,40 @@ Personal project. No account, no API key.
 - Welcome: a short window on the first launch, also in the menu.
 - Respects Reduce Motion and Reduce Transparency.
 
+## Requirements
+
+- macOS 26
+- The Spotify desktop app
+
+## Install and build
+
+```sh
+./build.sh --open
+```
+
+This builds a release copy, installs it to `~/Applications/Lyrify.app`, quits the running copy and opens the new one. Without `--open` it only installs. `--debug` makes a debug build.
+
+Building needs the Swift 6.2 toolchain that ships with Xcode for macOS 26.
+
+## First run
+
+Lyrify reads the current song from Spotify with AppleScript. The first time, macOS asks whether Lyrify may control Spotify. Choose OK. If you said no, allow it under System Settings > Privacy & Security > Automation, or press Open System Settings in the bar.
+
+Lyrify has no Dock icon. Use the icon in the menu bar.
+
+## Shortcut
+
+Control-Option-Command-L shows or hides the Lyrics Bar in any app. Change it in Settings under Show or Hide Lyrics.
+
+## Known limits
+
+- Only the Spotify desktop app. Apple Music and other players are not supported.
+- Lyrics come from LRCLIB, which does not have every song. Some songs show no lyrics.
+- The build is signed ad hoc unless you have an Apple Development certificate, so macOS may ask for the Automation permission again after a build.
+
+## Privacy
+
+- No account, no login, no Spotify API key, no analytics.
+- Lyrify makes only two kinds of network requests: lyrics lookups to [LRCLIB](https://lrclib.net) (song title, artist, album and length) and downloads of the current cover image from the address Spotify gives.
+- Settings, Timing and the lyrics cache stay on your Mac (`UserDefaults` and `~/Library/Application Support/Lyrify/lyrics.json`).
+
