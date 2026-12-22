@@ -63,3 +63,31 @@ Control-Option-Command-L shows or hides the Lyrics Bar in any app. Change it in 
 - Lyrify makes only two kinds of network requests: lyrics lookups to [LRCLIB](https://lrclib.net) (song title, artist, album and length) and downloads of the current cover image from the address Spotify gives.
 - Settings, Timing and the lyrics cache stay on your Mac (`UserDefaults` and `~/Library/Application Support/Lyrify/lyrics.json`).
 
+## Project structure
+
+Code is grouped by feature, not by file type.
+
+```text
+Sources/Lyrify/              the app (SwiftUI, AppKit)
+  App/                       app entry point, the controller, the lyrics session and the bar window
+  Features/
+    MenuBar/                 the menu bar menu
+    LyricsBar/               the floating bar: panel, view, line strip and saved bar state
+    Settings/                the Settings window
+    Spotify/                 reading and seeking Spotify, cover color
+    Welcome/                 the first-launch window
+  Debug/                     self-test and snapshot mode (for development)
+Sources/LyrifyKit/           logic with no UI, so tests can run it
+  Spotify/                   Track, cover cache, Cover Tint, menu bar status
+  Lyrics/                    LRC parsing, LRCLIB client, lyrics, cache, loader, Timing
+  LyricsBar/                 what the bar shows for a given state, and where it sits
+  Settings/                  how the bar looks and is measured
+Tests/LyrifyKitTests/        unit tests, same folders as LyrifyKit
+tools/
+  icon/                      build and review the app icon
+  verify/                    self-test and snapshot scripts
+Icon/                        app icon source
+```
+
+See `ARCHITECTURE.md` for how the parts fit together.
+
