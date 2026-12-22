@@ -91,3 +91,6 @@ Icon/                        app icon source
 
 See `ARCHITECTURE.md` for how the parts fit together.
 
+## License
+
+MIT. See `LICENSE`.
